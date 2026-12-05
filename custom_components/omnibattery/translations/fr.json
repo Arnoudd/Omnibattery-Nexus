@@ -1027,7 +1027,7 @@
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
       "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie.",
       "cannot_connect_solis_nexus": "Connexion à l'onduleur Solis Nexus impossible. Vérifiez l'hôte, le port, l'ID esclave et l'accès Modbus TCP.",
-      "cannot_connect": "Cannot connect to the battery. Check the IP address and that the battery is accessible on the network."
+      "cannot_connect": "Impossible de se connecter à la batterie. Vérifiez l'adresse IP et que la batterie est accessible sur le réseau."
     },
     "abort": {
       "ip_updated": "L'adresse IP de la batterie a changé ; la connexion a été mise à jour toute seule.",
