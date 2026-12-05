@@ -155,3 +155,15 @@ async def test_sub_step_target_becomes_idle_not_zero_watt_force_charge():
         (HOLDING_REGISTERS["set_charge_power"], 0, 1),
         (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
     ]
+
+def test_nexus_requires_nominal_capacity_in_the_2_0_setup_flow():
+    import voluptuous as vol
+    from custom_components.omnibattery.drivers.setup import FlowKind, SetupContext
+    from custom_components.omnibattery.drivers.solis_nexus import SolisNexusDriver
+
+    assert SolisNexusDriver.TRAITS.capacity_field == "required"
+    context = SetupContext(kind=FlowKind.CONFIG, battery=None, entry=None, coordinator=None)
+    fields = SolisNexusDriver.SETUP.limits_schema({}, {}, context)
+    capacity = next(marker for marker in fields if marker.schema == "battery_capacity_kwh")
+    assert isinstance(capacity, vol.Required)
+    assert fields[capacity].config["min"] == 0.01
