@@ -75,7 +75,6 @@ class SolisNexusDriver(BatteryDriver):
     LABEL = "Zonneplan Nexus (Solis)"
     MANUFACTURER = "Solis / Zonneplan"
     DEFAULT_MODEL = "Solis S6-EH3P10K-H-ZP"
-    REDACT_KEYS = frozenset({"slave_id"})
 
     @classmethod
     def from_config(cls, battery_config: Mapping, context: DriverContext):
