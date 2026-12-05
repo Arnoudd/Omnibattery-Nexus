@@ -70,7 +70,7 @@ class SolisNexusDriver(BatteryDriver):
     TRAITS = DriverTraits(
         supports_voltage_taper=False, keeps_stored_taper_flag=True,
         fixed_power_envelope=True, ip_addressed=True,
-        min_soc_range=(7, 50, 7), max_soc_low=50,
+        min_soc_range=(7, 50, 7),
     )
     LABEL = "Zonneplan Nexus (Solis)"
     MANUFACTURER = "Solis / Zonneplan"
@@ -331,6 +331,10 @@ class SolisNexusDriver(BatteryDriver):
         discharge_raw = discharge // RC_POWER_STEP_W
         charge = charge_raw * RC_POWER_STEP_W
         discharge = discharge_raw * RC_POWER_STEP_W
+        if mode == RC_FORCE_CHARGE and charge == 0:
+            mode = RC_FORCE_NONE
+        elif mode == RC_FORCE_DISCHARGE and discharge == 0:
+            mode = RC_FORCE_NONE
         applied_net = charge if mode == RC_FORCE_CHARGE else -discharge if mode == RC_FORCE_DISCHARGE else 0
         async with self._lock:
             if not self.connected and not await self.connect():
@@ -346,7 +350,13 @@ class SolisNexusDriver(BatteryDriver):
                     HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES
                 ))
             if not all(writes):
-                return SetpointResult(ok=False, net_power_w=applied_net, confirmed=False,
+                # A partially accepted sequence must not leave force mode active
+                # with a stale power value. Best-effort release is safer than
+                # assuming which preceding writes reached the inverter.
+                await self._write(HOLDING_REGISTERS["force_mode"], RC_FORCE_NONE)
+                await self._write(HOLDING_REGISTERS["set_charge_power"], 0)
+                await self._write(HOLDING_REGISTERS["set_discharge_power"], 0)
+                return SetpointResult(ok=False, net_power_w=0, confirmed=False,
                                       failure_reason="modbus_write_failed")
             applied = {
                 "force_mode": mode, "set_charge_power": charge,
