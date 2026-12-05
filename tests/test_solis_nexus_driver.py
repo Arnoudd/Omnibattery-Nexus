@@ -1,8 +1,6 @@
 """Solis Nexus driver contract, Modbus block reads and RC setpoint tests."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
-
 import pytest
 
 from custom_components.omnibattery.drivers.solis_nexus import (
@@ -38,7 +36,7 @@ class _FakeClient:
         self.input_reads.append((address, count, slave))
         # Direction=0 (charging), SOC=87%, BMS voltage raw=5120 (51.20 V).
         values = {
-            33133: [520, 15, 0, 0, 0, 87, 95, 5120, 100, 200, 150, 160],
+            33133: [520, 15, 0, 0, 0, 0, 87, 95, 5120, 100, 200, 150],
             33149: [0, 1200, 0, 500],
             33079: [0, 1500],
             34350: [250, 300],
