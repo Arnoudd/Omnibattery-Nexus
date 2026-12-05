@@ -1,0 +1,146 @@
+"""Solis Nexus driver contract, Modbus block reads and RC setpoint tests."""
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from custom_components.omnibattery.drivers.solis_nexus import (
+    HOLDING_REGISTERS,
+    SolisNexusDriver,
+)
+
+
+class _Response:
+    def __init__(self, registers):
+        self.registers = registers
+    def isError(self):
+        return False
+
+
+class _FakeClient:
+    def __init__(self):
+        self.connected = True
+        self.input_reads = []
+        self.holding_reads = []
+        self.writes = []
+        self.holding = {
+            HOLDING_REGISTERS["force_mode"]: 1,
+            HOLDING_REGISTERS["set_charge_power"]: 105,
+            HOLDING_REGISTERS["set_discharge_power"]: 0,
+        }
+    async def connect(self):
+        self.connected = True
+        return True
+    def close(self):
+        self.connected = False
+    async def read_input_registers(self, address, count, slave=1):
+        self.input_reads.append((address, count, slave))
+        # Direction=0 (charging), SOC=87%, BMS voltage raw=5120 (51.20 V).
+        values = {
+            33133: [520, 15, 0, 0, 0, 87, 95, 5120, 100, 200, 150, 160],
+            33149: [0, 1200, 0, 500],
+            33079: [0, 1500],
+            34350: [250, 300],
+        }
+        return _Response(values[address][:count])
+    async def read_holding_registers(self, address, count, slave=1):
+        self.holding_reads.append((address, count, slave))
+        return _Response([self.holding.get(address, 0)])
+    async def write_register(self, address, value, slave=1):
+        self.writes.append((address, value, slave))
+        self.holding[address] = value
+        return _Response([value])
+
+
+def _driver(client=None):
+    return SolisNexusDriver("192.0.2.10", client=client or _FakeClient())
+
+
+def test_driver_implements_the_2_0_driver_contract():
+    assert SolisNexusDriver.__abstractmethods__ == frozenset()
+    assert SolisNexusDriver.BRAND == "solis_nexus"
+    assert SolisNexusDriver.SETUP is not None
+
+
+@pytest.mark.asyncio
+async def test_block_read_decodes_soc_and_bms_values_in_one_request():
+    client = _FakeClient()
+    driver = _driver(client)
+    data = await driver.read_telemetry(["battery_soc", "battery_voltage_bms"])
+    assert data == {"battery_soc": 87, "battery_voltage_bms": 5120}
+    assert client.input_reads == [(33133, 12, 1)]
+
+
+@pytest.mark.asyncio
+async def test_battery_power_sign_uses_direction_register_without_publishing_it():
+    client = _FakeClient()
+    driver = _driver(client)
+    data = await driver.read_telemetry(["battery_power"])
+    assert data["battery_power"] == 1200
+    assert "battery_current_direction" not in data
+    assert client.input_reads == [(33133, 12, 1), (33149, 4, 1)]
+
+
+@pytest.mark.asyncio
+async def test_discharge_direction_makes_battery_power_negative():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        client.input_reads.append((address, count, slave))
+        values = {
+            33133: [520, 15, 1, 0, 0, 87, 95, 5120, 100, 200, 150, 160],
+            33149: [0, 1200, 0, 500],
+        }
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+    data = await _driver(client).read_telemetry(["battery_power"])
+    assert data["battery_power"] == -1200
+
+
+@pytest.mark.asyncio
+async def test_charge_setpoint_uses_10_w_steps_and_reads_back():
+    client = _FakeClient()
+    driver = _driver(client)
+    result = await driver.apply_setpoint(1059)
+    assert result.ok is True
+    assert result.net_power_w == 1050
+    assert result.confirmed is True
+    assert client.writes == [
+        (HOLDING_REGISTERS["force_mode"], 1, 1),
+        (HOLDING_REGISTERS["set_charge_power"], 105, 1),
+        (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
+        (HOLDING_REGISTERS["rc_timeout"], 1, 1),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_zero_setpoint_releases_force_mode_without_refreshing_timeout():
+    client = _FakeClient()
+    driver = _driver(client)
+    result = await driver.apply_setpoint(0, read_back=False)
+    assert result.ok is True
+    assert result.net_power_w == 0
+    assert client.writes == [
+        (HOLDING_REGISTERS["force_mode"], 0, 1),
+        (HOLDING_REGISTERS["set_charge_power"], 0, 1),
+        (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_driver_does_not_claim_hardware_soc_cutoff_support():
+    driver = _driver()
+    assert driver.capabilities.hardware_soc_cutoff is False
+    assert await driver.set_charge_cutoff(100) is False
+    assert await driver.apply_config(
+        max_soc_pct=100, min_soc_pct=7,
+        max_charge_power_w=8000, max_discharge_power_w=8000,
+    ) is True
+
+
+def test_overlapping_unverified_32_bit_load_registers_are_not_exposed():
+    from custom_components.omnibattery.drivers.solis_nexus import INPUT_REGISTERS
+    assert "household_load_power" not in INPUT_REGISTERS
+    assert "backup_load_power" not in INPUT_REGISTERS
+    assert "max_cell_temperature" not in INPUT_REGISTERS
+    assert INPUT_REGISTERS["internal_temperature"][0] == 34351
