@@ -988,7 +988,6 @@
     },
     "error": {
       "invalid_mac": "Eso no parece una dirección MAC. Se esperan seis pares de dígitos hexadecimales, por ejemplo dc:04:5a:14:6b:33.",
-      "cannot_connect": "No se puede conectar al inversor. Comprueba el host, el puerto, el ID de esclavo y el acceso Modbus TCP.",
       "hoymiles_no_power_ctrl": "Este ID de dispositivo MQTT publica telemetría pero no control de potencia. En un sistema Hoymiles emparejado solo se controla el maestro: añade una sola vez el ID del maestro, no el del esclavo.",
       "indevolt_http_digest": "La batería pide una contraseña: su API local está en HTTP Digest. Elige HTTP en la app de Indevolt y vuelve a intentarlo.",
       "no_battery": "Inverter reached, but it reports no battery. Check that the LUNA2000 is attached and the Modbus slave ID points at the inverter.",
@@ -1026,7 +1025,8 @@
       "discharge_below_charge": "El precio mínimo de descarga no puede ser inferior al precio máximo (de carga). Ponlo igual o superior, o déjalo vacío para reutilizar el umbral de carga.",
       "host_or_serial_required": "Introduce una dirección IP (TCP) o la ruta de un puerto serie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría."
+      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
+      "cannot_connect_solis_nexus": "No se puede conectar al inversor Solis Nexus. Comprueba el host, el puerto, el ID de esclavo y el acceso Modbus TCP."
     },
     "abort": {
       "ip_updated": "La dirección IP de la batería ha cambiado; la conexión se actualizó automáticamente.",
