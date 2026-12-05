@@ -893,7 +893,7 @@
         "data": {
           "restore": "Restore previous configuration"
         }
-      }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
         "description": "Enter the inverter's local Modbus TCP connection details.",
