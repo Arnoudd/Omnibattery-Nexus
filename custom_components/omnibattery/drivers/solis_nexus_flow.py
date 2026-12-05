@@ -40,7 +40,7 @@ async def _connection(flow, user_input: dict[str, Any] | None, ctx: SetupContext
         if await _probe(host, port, slave):
             return {CONF_NAME: user_input[CONF_NAME], CONF_HOST: host,
                     CONF_PORT: port, CONF_SLAVE_ID: slave, "brand": "solis_nexus"}
-        errors["base"] = "cannot_connect"
+        errors["base"] = "cannot_connect_solis_nexus"
     return flow.async_show_form(
         step_id=STEP_CONNECTION,
         data_schema=_schema(current, battery_num, reconfigure=options),
@@ -57,7 +57,7 @@ async def _reconfigure(flow, user_input: dict[str, Any] | None, ctx: SetupContex
         port = int(user_input.get(CONF_PORT, 502))
         slave = int(user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID))
         if not await _probe(host, port, slave):
-            errors["base"] = "cannot_connect"
+            errors["base"] = "cannot_connect_solis_nexus"
         else:
             old_host, old_port = current.get(CONF_HOST), current.get(CONF_PORT)
             if old_host and old_port and (old_host != host or int(old_port) != port):
