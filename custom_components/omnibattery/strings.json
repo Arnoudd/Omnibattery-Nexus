@@ -964,7 +964,7 @@
         }
       },
       "reconfigure_battery_solis_nexus": {
-        "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
+        "title": "Reconfigure battery {battery_num} — Connection (Zonneplan Nexus)",
         "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
         "data": {
           "name": "Name",
