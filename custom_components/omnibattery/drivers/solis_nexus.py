@@ -344,35 +344,42 @@ class SolisNexusDriver(BatteryDriver):
             if not self.connected and not await self.connect():
                 return SetpointResult(ok=False, net_power_w=0, confirmed=False, failure_reason="not_connected")
             # Per solis_modbus #352: force mode is enabled BEFORE power and timeout.
-            writes = [
-                await self._write(HOLDING_REGISTERS["force_mode"], mode),
-                await self._write(HOLDING_REGISTERS["set_charge_power"], charge_raw),
-                await self._write(HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
-            ]
+            # Idle is a release of external force control only. Keep both
+            # configured wattage registers untouched, just as Zonneplan does.
+            writes = [await self._write(HOLDING_REGISTERS["force_mode"], mode)]
             if mode != RC_FORCE_NONE:
-                writes.append(await self._write(
-                    HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES
-                ))
+                writes.extend([
+                    await self._write(HOLDING_REGISTERS["set_charge_power"], charge_raw),
+                    await self._write(HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
+                    await self._write(HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES),
+                ])
             if not all(writes):
-                # A partially accepted sequence must not leave force mode active
-                # with a stale power value. Best-effort release is safer than
-                # assuming which preceding writes reached the inverter.
+                # Release force control after a partial sequence, but never
+                # overwrite the stored wattage setpoints as part of idle.
                 await self._write(HOLDING_REGISTERS["force_mode"], RC_FORCE_NONE)
-                await self._write(HOLDING_REGISTERS["set_charge_power"], 0)
-                await self._write(HOLDING_REGISTERS["set_discharge_power"], 0)
                 return SetpointResult(ok=False, net_power_w=0, confirmed=False,
                                       failure_reason="modbus_write_failed")
-            applied = {
-                "force_mode": mode, "set_charge_power": charge,
-                "set_discharge_power": discharge,
-            }
+            applied = {"force_mode": mode}
+            if mode != RC_FORCE_NONE:
+                applied.update({
+                    "set_charge_power": charge, "set_discharge_power": discharge,
+                })
             if not read_back:
                 return SetpointResult(ok=True, net_power_w=applied_net, confirmed=False, applied=applied)
             await asyncio.sleep(0.2)
             mode_fb = await self._read(HOLDING_REGISTERS["force_mode"], 1, holding=True)
+            if not mode_fb:
+                return SetpointResult(ok=True, net_power_w=applied_net, confirmed=False,
+                                      failure_reason="feedback_timeout", applied=applied)
+            if mode == RC_FORCE_NONE:
+                confirmed = mode_fb[0] == RC_FORCE_NONE
+                return SetpointResult(
+                    ok=True, net_power_w=0, confirmed=confirmed, exact=confirmed,
+                    applied={"force_mode": mode_fb[0]},
+                )
             charge_fb = await self._read(HOLDING_REGISTERS["set_charge_power"], 1, holding=True)
             discharge_fb = await self._read(HOLDING_REGISTERS["set_discharge_power"], 1, holding=True)
-            if not mode_fb or not charge_fb or not discharge_fb:
+            if not charge_fb or not discharge_fb:
                 return SetpointResult(ok=True, net_power_w=applied_net, confirmed=False,
                                       failure_reason="feedback_timeout", applied=applied)
             charge_fb_w = charge_fb[0] * RC_POWER_STEP_W
