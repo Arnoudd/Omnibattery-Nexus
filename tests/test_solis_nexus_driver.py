@@ -175,3 +175,107 @@ def test_nexus_requires_nominal_capacity_in_the_2_0_setup_flow():
     capacity = next(marker for marker in fields if marker.schema == "battery_capacity_kwh")
     assert isinstance(capacity, vol.Required)
     assert fields[capacity].config["min"] == 0.01
+
+
+@pytest.mark.asyncio
+async def test_discharge_setpoint_uses_10_w_steps_and_reads_back():
+    client = _FakeClient()
+    driver = _driver(client)
+    result = await driver.apply_setpoint(-1239)
+    assert result.ok is True
+    assert result.net_power_w == -1230
+    assert result.confirmed is True
+    assert client.writes == [
+        (HOLDING_REGISTERS["force_mode"], 2, 1),
+        (HOLDING_REGISTERS["set_charge_power"], 0, 1),
+        (HOLDING_REGISTERS["set_discharge_power"], 123, 1),
+        (HOLDING_REGISTERS["rc_timeout"], 1, 1),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_partial_setpoint_write_failure_releases_force_mode(monkeypatch):
+    client = _FakeClient()
+    driver = _driver(client)
+    attempted = []
+    original_write = driver._write
+
+    async def fail_discharge_register(address, value):
+        attempted.append((address, value))
+        if address == HOLDING_REGISTERS["set_discharge_power"]:
+            return False
+        return await original_write(address, value)
+
+    monkeypatch.setattr(driver, "_write", fail_discharge_register)
+    result = await driver.apply_setpoint(-900, read_back=False)
+    assert result.ok is False
+    assert result.failure_reason == "modbus_write_failed"
+    assert attempted == [
+        (HOLDING_REGISTERS["force_mode"], 2),
+        (HOLDING_REGISTERS["set_charge_power"], 0),
+        (HOLDING_REGISTERS["set_discharge_power"], 90),
+        (HOLDING_REGISTERS["force_mode"], 0),
+    ]
+    assert client.holding[HOLDING_REGISTERS["force_mode"]] == 0
+
+
+@pytest.mark.asyncio
+async def test_probe_reads_soc_register_and_closes_client(monkeypatch):
+    from custom_components.omnibattery.drivers import solis_nexus
+
+    instances = []
+
+    class _ProbeClient:
+        def __init__(self, host, port, timeout, retries):
+            self.args = (host, port, timeout, retries)
+            self.closed = False
+            self.reads = []
+            instances.append(self)
+
+        async def connect(self):
+            return True
+
+        async def read_input_registers(self, address, count, slave=1):
+            self.reads.append((address, count, slave))
+            return _Response([87])
+
+        def close(self):
+            self.closed = True
+
+    monkeypatch.setattr(solis_nexus, "AsyncModbusTcpClient", _ProbeClient)
+    assert await SolisNexusDriver.probe("192.0.2.10", 502, 7) is True
+    assert instances[0].reads == [(33139, 1, 7)]
+    assert instances[0].closed is True
+
+
+@pytest.mark.asyncio
+async def test_probe_returns_false_when_soc_read_is_a_modbus_error(monkeypatch):
+    from custom_components.omnibattery.drivers import solis_nexus
+
+    class _ErrorResponse:
+        def isError(self):
+            return True
+
+    class _ProbeClient:
+        def __init__(self, host, port, timeout, retries):
+            self.closed = False
+
+        async def connect(self):
+            return True
+
+        async def read_input_registers(self, address, count, slave=1):
+            return _ErrorResponse()
+
+        def close(self):
+            self.closed = True
+
+    instances = []
+
+    def make_client(*args, **kwargs):
+        client = _ProbeClient(*args, **kwargs)
+        instances.append(client)
+        return client
+
+    monkeypatch.setattr(solis_nexus, "AsyncModbusTcpClient", make_client)
+    assert await SolisNexusDriver.probe("192.0.2.10", 502, 1) is False
+    assert instances[0].closed is True
