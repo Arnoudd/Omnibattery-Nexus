@@ -345,7 +345,7 @@ class SolisNexusDriver(BatteryDriver):
                 return SetpointResult(ok=False, net_power_w=0, confirmed=False, failure_reason="not_connected")
             # Per solis_modbus #352: force mode is enabled BEFORE power and timeout.
             # Idle is a release of external force control only. Keep both
-            # configured wattage registers untouched, just as Zonneplan does.
+            # configured wattage registers untouched. Omnibattery is the sole controller.
             writes = [await self._write(HOLDING_REGISTERS["force_mode"], mode)]
             if mode != RC_FORCE_NONE:
                 writes.extend([
