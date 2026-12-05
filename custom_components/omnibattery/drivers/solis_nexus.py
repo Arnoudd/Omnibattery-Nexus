@@ -36,7 +36,6 @@ INPUT_REGISTERS = {
     "grid_power": (33151, "int32", 1),
     "active_power": (33079, "int32", 1),
     "min_cell_temperature": (34350, "int16", 0.1),
-    "max_cell_temperature": (34351, "int16", 0.1),
     "internal_temperature": (34351, "int16", 0.1),
 }
 HOLDING_REGISTERS = {
@@ -256,42 +255,58 @@ class SolisNexusDriver(BatteryDriver):
         return response is not None and not response.isError()
 
     async def read_telemetry(self, keys: Optional[list[str]] = None) -> dict:
-        wanted = set(keys) if keys is not None else {
+        requested = set(keys) if keys is not None else {
             d["key"] for d in self._sensor_definitions
         } | set(HOLDING_REGISTERS)
         snapshot = {}
-        register_cache = {}
         async with self._lock:
-            for key in wanted:
-                if key in INPUT_REGISTERS:
+            # The BMS block is read once (33133-33144), and the battery/grid
+            # power block once (33149-33152). Reserved gaps are included in the
+            # block request; no two logical 32-bit values overlap.
+            for start, count in ((33133, 12), (33149, 4)):
+                selected = [
+                    key for key in requested
+                    if key in INPUT_REGISTERS
+                    and start <= INPUT_REGISTERS[key][0] < start + count
+                ]
+                read_direction = start == 33133 and "battery_power" in requested
+                if not selected and not read_direction:
+                    continue
+                words = await self._read(start, count)
+                if words is None:
+                    continue
+                for key in selected:
                     address, dtype, _scale = INPUT_REGISTERS[key]
-                    register_key = (address, dtype)
-                    if register_key not in register_cache:
-                        words = await self._read(address, 2 if dtype in ("int32", "uint32") else 1)
-                        register_cache[register_key] = _decode(words, dtype) if words is not None else None
-                    if register_cache[register_key] is not None:
-                        snapshot[key] = register_cache[register_key]
-                elif key in HOLDING_REGISTERS:
-                    words = await self._read(HOLDING_REGISTERS[key], 1, holding=True)
-                    if words is not None:
-                        raw = words[0]
-                        if key in ("set_charge_power", "set_discharge_power"):
-                            raw *= RC_POWER_STEP_W
-                        snapshot[key] = raw
-            # The maximum cell temperature is the thermal manager input. It is
-            # an alias with its own coordinator scaling metadata, not a second HA entity.
-            # Solis battery-power is unsigned magnitude; direction register
-            # states 0=charging and 1=discharging. Omnibattery uses signed watts.
+                    offset = address - start
+                    width = 2 if dtype in ("int32", "uint32") else 1
+                    if offset + width <= len(words):
+                        snapshot[key] = _decode(words[offset:offset + width], dtype)
+                if read_direction:
+                    snapshot["_battery_current_direction"] = words[33135 - start]
+            if "active_power" in requested:
+                words = await self._read(33079, 2)
+                if words is not None:
+                    snapshot["active_power"] = _decode(words, "int32")
+            if "internal_temperature" in requested or "min_cell_temperature" in requested:
+                words = await self._read(34350, 2)
+                if words is not None:
+                    if "min_cell_temperature" in requested:
+                        snapshot["min_cell_temperature"] = _decode([words[0]], "int16")
+                    if "internal_temperature" in requested:
+                        snapshot["internal_temperature"] = _decode([words[1]], "int16")
+            for key in requested & set(HOLDING_REGISTERS):
+                words = await self._read(HOLDING_REGISTERS[key], 1, holding=True)
+                if words is not None:
+                    raw = words[0]
+                    if key in ("set_charge_power", "set_discharge_power"):
+                        raw *= RC_POWER_STEP_W
+                    snapshot[key] = raw
             if "battery_power" in snapshot:
-                direction = snapshot.get("battery_current_direction")
-                if direction is None:
-                    words = await self._read(33135, 1)
-                    direction = words[0] if words else None
+                direction = snapshot.pop("_battery_current_direction", None)
                 if direction == 1:
                     snapshot["battery_power"] = -abs(snapshot["battery_power"])
                 elif direction == 0:
                     snapshot["battery_power"] = abs(snapshot["battery_power"])
-            snapshot.pop("battery_current_direction", None)
         return snapshot
 
     async def apply_setpoint(
