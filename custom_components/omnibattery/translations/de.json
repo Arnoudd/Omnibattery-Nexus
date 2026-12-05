@@ -1027,7 +1027,7 @@
       "missing_power_sensor": "Wähle einen Geräte-Leistungssensor oder aktiviere EV-Ladestation ohne Telemetrie und wähle einen Aktivitätssensor.",
       "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus.",
       "cannot_connect_solis_nexus": "Keine Verbindung zum Solis-Nexus-Wechselrichter. Prüfen Sie Host, Port, Slave-ID und Modbus-TCP-Zugriff.",
-      "cannot_connect": "Cannot connect to the battery. Check the IP address and that the battery is accessible on the network."
+      "cannot_connect": "Verbindung zur Batterie nicht möglich. Überprüfen Sie die IP-Adresse und dass die Batterie im Netzwerk erreichbar ist."
     },
     "abort": {
       "ip_updated": "Die IP-Adresse der Batterie hat sich geändert; die Verbindung wurde automatisch aktualisiert.",
