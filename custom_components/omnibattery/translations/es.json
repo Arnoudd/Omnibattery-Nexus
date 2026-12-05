@@ -1027,7 +1027,7 @@
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
       "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
       "cannot_connect_solis_nexus": "No se puede conectar al inversor Solis Nexus. Comprueba el host, el puerto, el ID de esclavo y el acceso Modbus TCP.",
-      "cannot_connect": "No se puede conectar a la batería. Comprueba la dirección IP y que la batería sea accesible en la red."
+      "cannot_connect": "No se puede conectar a la batería. Verifica la dirección IP y que la batería esté accesible en la red."
     },
     "abort": {
       "ip_updated": "La dirección IP de la batería ha cambiado; la conexión se actualizó automáticamente.",
