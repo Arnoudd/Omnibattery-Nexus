@@ -99,6 +99,14 @@ async def test_discharge_direction_makes_battery_power_negative():
     assert data["battery_power"] == -1200
 
 
+def test_obsolete_minimum_cell_temperature_entity_is_removed():
+    driver = _driver()
+    assert driver.obsolete_entity_suffixes() == ("min_cell_temperature",)
+    assert "min_cell_temperature" not in {
+        definition["key"] for definition in driver.sensor_definitions
+    }
+
+
 def test_read_groups_partition_sensor_keys_without_duplicates():
     driver = _driver()
     sensor_keys = {definition["key"] for definition in driver.sensor_definitions}
