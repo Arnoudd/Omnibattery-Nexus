@@ -463,6 +463,10 @@ class SolisNexusDriver(BatteryDriver):
             return -int(discharge)
         return 0
 
+    def obsolete_entity_suffixes(self):
+        """Remove the legacy minimum-cell-temperature entity from existing setups."""
+        return ("min_cell_temperature",)
+
     @property
     def control_dependency_keys(self) -> frozenset:
         return frozenset({"battery_soc", "battery_power", "force_mode",
