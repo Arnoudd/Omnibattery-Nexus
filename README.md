@@ -8,7 +8,7 @@
 - Zendure SolarFlow 4000 Mix Pro, 4000 Mix AC+, 3000 Mix AC+, 2400 AC+, 2400 AC Pro, 1600 AC+, 800 Pro, 800 Plus and 800 (Local API)
 - Anker SOLIX Solarbank Max, Max AC, XE AC and Solarbank 4 E5000 Pro via Modbus TCP (thanks @wouterbouvy!)
 - Sessy Home Battery
-- Zonneplan Nexus with Solis S6-EH3P10K-H-ZP via native Modbus TCP (Omnibattery takes over battery control; disable competing Powerplay control)
+- Zonneplan Nexus with Solis S6-EH3P10K-H-ZP via native Modbus TCP (physically remove the Zonneplan control dongle; Omnibattery is the only battery controller)
 - Hoymiles MS-A2 and HiBattery MQTT models
 - Indevolt SolidFlex 1200, 2000, 3000 and 3600, and PowerFlex 1200, 2000 and 3000 (Local HTTP API)
 - Huawei SUN2000 inverters with LUNA2000 batteries via Modbus TCP
