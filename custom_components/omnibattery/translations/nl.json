@@ -970,7 +970,7 @@
         }
       },
       "reconfigure_battery_solis_nexus": {
-        "title": "Batterij {battery_num} configureren — Verbinding (Zonneplan Nexus)",
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Zonneplan Nexus)",
         "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
         "data": {
           "name": "Naam",
