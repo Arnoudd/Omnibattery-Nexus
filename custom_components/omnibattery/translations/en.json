@@ -946,6 +946,38 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
+        "description": "Enter the inverter's local Modbus TCP connection details.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "Local IP address of the Solis inverter",
+          "port": "Modbus TCP port; normally 502",
+          "slave_id": "Modbus unit/slave ID configured on the inverter"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
+        "description": "Enter the inverter's local Modbus TCP connection details.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "Local IP address of the Solis inverter",
+          "port": "Modbus TCP port; normally 502",
+          "slave_id": "Modbus unit/slave ID configured on the inverter"
+        }
       }
     },
     "error": {
