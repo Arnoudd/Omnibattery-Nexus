@@ -952,6 +952,38 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configura la bateria {battery_num} — Connexió (Zonneplan Nexus)",
+        "description": "Introdueix les dades de connexió Modbus TCP local de l'inversor.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Nom descriptiu per identificar la bateria",
+          "host": "Adreça IP local de l'inversor Solis",
+          "port": "Port Modbus TCP; normalment 502",
+          "slave_id": "ID d'unitat/esclau Modbus configurat a l'inversor"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Configura la bateria {battery_num} — Connexió (Zonneplan Nexus)",
+        "description": "Introdueix les dades de connexió Modbus TCP local de l'inversor.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Nom descriptiu per identificar la bateria",
+          "host": "Adreça IP local de l'inversor Solis",
+          "port": "Port Modbus TCP; normalment 502",
+          "slave_id": "ID d'unitat/esclau Modbus configurat a l'inversor"
+        }
       }
     },
     "error": {
