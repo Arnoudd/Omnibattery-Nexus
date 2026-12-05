@@ -9,7 +9,9 @@ from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.data_entry_flow import FlowResult
 
 from ..const import CONF_SLAVE_ID, DEFAULT_SLAVE_ID
-from .setup import DriverSetup, SetupContext
+from ..const import CONF_DC_PV_CONNECTED, CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED
+from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
+from .setup import DriverSetup, FlowKind, SetupContext, saved_dc_pv_connected
 
 _LOGGER = logging.getLogger(__name__)
 STEP_CONNECTION = "battery_connection_solis_nexus"
@@ -77,6 +79,30 @@ class _SolisNexusSetup(DriverSetup):
                             int(battery_config.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)))
     def power_ceilings(self, battery_data: dict) -> tuple[int, int]:
         return 10000, 10000
+
+    def limits_schema(self, battery_data: dict, base_fields: dict, ctx: SetupContext) -> dict:
+        fields = dict(base_fields)
+        saved = 0.0
+        if ctx.kind is FlowKind.OPTIONS and ctx.battery is not None:
+            saved = float((ctx.battery | battery_data).get("battery_capacity_kwh", 0.0))
+        marker = (
+            vol.Required("battery_capacity_kwh", default=saved)
+            if ctx.kind is FlowKind.OPTIONS and saved > 0
+            else vol.Required("battery_capacity_kwh")
+        )
+        fields[marker] = NumberSelector(NumberSelectorConfig(
+            min=0.01, max=100, step=0.01,
+            unit_of_measurement="kWh", mode=NumberSelectorMode.BOX,
+        ))
+        return fields
+
+    def finalize_limits(self, merged: dict, user_input: dict,
+                        battery_data: dict, ctx: SetupContext) -> None:
+        from .solis_nexus import SolisNexusDriver
+
+        merged[CONF_DC_PV_CONNECTED] = saved_dc_pv_connected(SolisNexusDriver, merged, user_input)
+        merged[CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED] = False
+        merged["battery_capacity_kwh"] = round(float(user_input.get("battery_capacity_kwh", 0.0)), 2)
 
 SOLIS_NEXUS_SETUP = _SolisNexusSetup(
     steps={STEP_CONNECTION: _connection, STEP_RECONFIGURE: _reconfigure},
