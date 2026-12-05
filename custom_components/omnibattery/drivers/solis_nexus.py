@@ -306,6 +306,10 @@ class SolisNexusDriver(BatteryDriver):
                     snapshot["battery_power"] = -abs(snapshot["battery_power"])
                 elif direction == 0:
                     snapshot["battery_power"] = abs(snapshot["battery_power"])
+                else:
+                    # An unsigned magnitude without a valid direction is not a
+                    # safe signed-power sample for the controller.
+                    snapshot.pop("battery_power", None)
         return snapshot
 
     async def apply_setpoint(
