@@ -970,7 +970,7 @@
         }
       },
       "reconfigure_battery_solis_nexus": {
-        "title": "Configurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
         "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
         "data": {
           "name": "Nom",
