@@ -970,7 +970,7 @@
         }
       },
       "reconfigure_battery_solis_nexus": {
-        "title": "Batterie {battery_num} konfigurieren — Verbindung (Zonneplan Nexus)",
+        "title": "Batterie {battery_num} neu konfigurieren — Verbindung (Zonneplan Nexus)",
         "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
         "data": {
           "name": "Name",
