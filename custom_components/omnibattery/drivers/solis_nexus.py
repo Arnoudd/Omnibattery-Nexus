@@ -70,7 +70,7 @@ class SolisNexusDriver(BatteryDriver):
     TRAITS = DriverTraits(
         supports_voltage_taper=False, keeps_stored_taper_flag=True,
         fixed_power_envelope=True, ip_addressed=True,
-        min_soc_range=(7, 50, 7),
+        min_soc_range=(7, 50, 7), capacity_field="required",
     )
     LABEL = "Zonneplan Nexus (Solis)"
     MANUFACTURER = "Solis / Zonneplan"
