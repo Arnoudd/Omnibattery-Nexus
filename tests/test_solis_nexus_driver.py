@@ -142,3 +142,16 @@ def test_overlapping_unverified_32_bit_load_registers_are_not_exposed():
     assert "backup_load_power" not in INPUT_REGISTERS
     assert "max_cell_temperature" not in INPUT_REGISTERS
     assert INPUT_REGISTERS["internal_temperature"][0] == 34351
+
+@pytest.mark.asyncio
+async def test_sub_step_target_becomes_idle_not_zero_watt_force_charge():
+    client = _FakeClient()
+    driver = _driver(client)
+    result = await driver.apply_setpoint(5, read_back=False)
+    assert result.ok is True
+    assert result.net_power_w == 0
+    assert client.writes == [
+        (HOLDING_REGISTERS["force_mode"], 0, 1),
+        (HOLDING_REGISTERS["set_charge_power"], 0, 1),
+        (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
+    ]
