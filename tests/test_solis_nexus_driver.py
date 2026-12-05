@@ -44,7 +44,6 @@ class _FakeClient:
             33149: [0, 1200, 0, 500],
             33151: [0, 500],
             33079: [0, 1500],
-            34350: [250, 300],
         }
         return _Response(values[address][:count])
     async def read_holding_registers(self, address, count, slave=1):
