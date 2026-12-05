@@ -112,17 +112,29 @@ async def test_charge_setpoint_uses_10_w_steps_and_reads_back():
 
 
 @pytest.mark.asyncio
-async def test_zero_setpoint_releases_force_mode_without_refreshing_timeout():
+async def test_zero_setpoint_releases_force_mode_and_preserves_wattage_registers():
     client = _FakeClient()
     driver = _driver(client)
+    original_charge = client.holding[HOLDING_REGISTERS["set_charge_power"]]
+    original_discharge = client.holding[HOLDING_REGISTERS["set_discharge_power"]]
     result = await driver.apply_setpoint(0, read_back=False)
     assert result.ok is True
     assert result.net_power_w == 0
-    assert client.writes == [
-        (HOLDING_REGISTERS["force_mode"], 0, 1),
-        (HOLDING_REGISTERS["set_charge_power"], 0, 1),
-        (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
-    ]
+    assert client.writes == [(HOLDING_REGISTERS["force_mode"], 0, 1)]
+    assert client.holding[HOLDING_REGISTERS["set_charge_power"]] == original_charge
+    assert client.holding[HOLDING_REGISTERS["set_discharge_power"]] == original_discharge
+
+@pytest.mark.asyncio
+async def test_zero_setpoint_readback_confirms_only_force_mode():
+    client = _FakeClient()
+    driver = _driver(client)
+    result = await driver.apply_setpoint(0)
+    assert result.ok is True
+    assert result.net_power_w == 0
+    assert result.confirmed is True
+    assert result.exact is True
+    assert client.writes == [(HOLDING_REGISTERS["force_mode"], 0, 1)]
+    assert client.holding_reads == [(HOLDING_REGISTERS["force_mode"], 1, 1)]
 
 
 @pytest.mark.asyncio
@@ -150,11 +162,7 @@ async def test_sub_step_target_becomes_idle_not_zero_watt_force_charge():
     result = await driver.apply_setpoint(5, read_back=False)
     assert result.ok is True
     assert result.net_power_w == 0
-    assert client.writes == [
-        (HOLDING_REGISTERS["force_mode"], 0, 1),
-        (HOLDING_REGISTERS["set_charge_power"], 0, 1),
-        (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
-    ]
+    assert client.writes == [(HOLDING_REGISTERS["force_mode"], 0, 1)]
 
 def test_nexus_requires_nominal_capacity_in_the_2_0_setup_flow():
     import voluptuous as vol
