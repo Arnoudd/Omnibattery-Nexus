@@ -897,7 +897,7 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
-      }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configurar batería {battery_num} — Conexión (Zonneplan Nexus)",
         "description": "Introduce los datos de conexión Modbus TCP local del inversor.",
