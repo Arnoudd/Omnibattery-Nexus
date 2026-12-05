@@ -1,6 +1,6 @@
 # Zonneplan Nexus (Solis S6-EH3P10K-H-ZP)
 
-Omnibattery controls the Zonneplan Nexus directly through the Solis inverter's local Modbus TCP interface. When using this driver, Omnibattery takes over battery dispatch: do not leave Zonneplan Powerplay or another controller issuing competing charge/discharge commands.
+Omnibattery controls the Zonneplan Nexus directly through the Solis inverter's local Modbus TCP interface. Omnibattery must be the **only battery controller**. The original Zonneplan control dongle must be **physically removed from the inverter before this integration is enabled**. Do not run Zonneplan Powerplay control or any other controller alongside Omnibattery.
 
 ## Before you start
 
@@ -8,8 +8,9 @@ Omnibattery controls the Zonneplan Nexus directly through the Solis inverter's l
 - Enable the inverter's local Modbus TCP interface and confirm Home Assistant can reach its IP address on TCP port `502`.
 - Check the Modbus slave ID configured on the inverter (commonly `1`).
 - Give the inverter a stable local IP address.
-- Ensure no other Modbus client is simultaneously writing control registers.
-- Make a Home Assistant backup before changing battery control ownership.
+- Physically remove the Zonneplan dongle from the inverter. Disabling an app setting or merely stopping Powerplay is not sufficient.
+- Ensure no other Modbus client is writing control registers; Omnibattery must be the sole writer.
+- Make a Home Assistant backup before handing over battery control.
 
 ## Add the battery
 
@@ -22,9 +23,9 @@ The driver probes input register `33139` (battery SOC) to verify connectivity. I
 
 ## Control ownership
 
-Omnibattery sends signed power targets using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge; zero releases the RC force mode. The driver uses a 10 W command step and a one-minute RC timeout for non-zero commands.
+Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
 
-**Important:** releasing force mode at zero is not the same as proving that the inverter remains idle. The inverter may return to its configured operating mode. Confirm this behaviour on your hardware and ensure Powerplay is no longer issuing commands before enabling automatic control.
+**Zero/idle behaviour:** a zero-watt target writes force mode `0` (None) and deliberately leaves the charge- and discharge-wattage registers unchanged. This releases RC force control; it does **not** prove that the inverter's physical battery power will remain at zero. The inverter may resume its configured operating mode. Verify the fallback behaviour on the actual inverter before relying on zero as a safe idle state. The Zonneplan dongle must remain physically removed.
 
 ## Telemetry
 
@@ -40,9 +41,9 @@ The previous PR mapped several adjacent load registers as overlapping 32-bit val
 |---|---|
 | Connection test fails | IP address, TCP port 502, slave ID, Modbus TCP enablement and network reachability |
 | Battery power has the wrong sign | Confirm the direction register's 0=charging / 1=discharging semantics on your firmware |
-| A command is accepted but power does not change | Check control ownership, Powerplay, inverter operating mode, BMS current limits and RC timeout |
-| Zero target does not leave the battery idle | The inverter may resume its native work mode after RC force mode is released; verify the fallback behaviour |
+| A command is accepted but power does not change | Check that Omnibattery is the only Modbus writer, the inverter operating mode, BMS current limits and RC timeout |
+| Zero target does not leave the battery idle | Force mode `0` releases RC control; the inverter may resume its configured operating mode. Verify the fallback behaviour on the actual inverter |
 
 ## Hardware validation still required
 
-The driver implementation follows the register map and write order used by the existing Solis Modbus integration. Before relying on unattended automatic control, validate charge, discharge and zero/idle commands on the actual inverter and compare commanded power with measured battery power and SOC. In particular, verify the inverter's behaviour after force mode `0` and confirm no Zonneplan dongle or Powerplay process overwrites registers `43135`, `43136` or `43129`.
+The driver implementation follows the register map and write order used by the existing Solis Modbus integration. Before relying on unattended automatic control, validate charge, discharge and zero/idle commands on the actual inverter and compare commanded power with measured battery power and SOC. In particular, verify the inverter's behaviour after force mode `0`. The Zonneplan dongle must be physically removed; do not treat a disabled Powerplay setting as an alternative.
