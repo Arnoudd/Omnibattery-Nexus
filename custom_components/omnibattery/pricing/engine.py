@@ -1959,14 +1959,22 @@ class PricingManager:
         treated as the day's average because that would move the discharge
         threshold as more prices arrive.
         """
-        day_start = day_start.replace(hour=0, minute=0, second=0, microsecond=0)
-        day_end = day_start + timedelta(days=1)
-        slots = sorted(
-            (slot for slot in day_slots if slot.end > day_start and slot.start < day_end),
-            key=lambda slot: slot.start,
-        )
+        slots = sorted(day_slots, key=lambda slot: slot.start)
         if not slots:
             return None
+
+        # Price slots may be timezone-aware while the planner's local day
+        # boundary is naive. Keep the boundary in the same timezone as the
+        # published price timeline before comparing or clipping intervals.
+        slot_tz = slots[0].start.tzinfo
+        day_start = day_start.replace(
+            hour=0, minute=0, second=0, microsecond=0, tzinfo=slot_tz
+        )
+        day_end = day_start + timedelta(days=1)
+        slots = [
+            slot for slot in slots
+            if slot.end > day_start and slot.start < day_end
+        ]
 
         cursor = day_start
         weighted = seconds = 0.0
