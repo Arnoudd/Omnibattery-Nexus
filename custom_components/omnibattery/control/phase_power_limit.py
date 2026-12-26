@@ -305,12 +305,12 @@ class PhasePowerLimiter:
         if phase_power_getter is not None:
             try:
                 value = phase_power_getter(getattr(coordinator, "data", None) or {})
-                if value is None:
-                    return 0.0
-                value = float(value)
-                return value if math.isfinite(value) else 0.0
+                if value is not None:
+                    value = float(value)
+                    if math.isfinite(value):
+                        return value
             except (TypeError, ValueError):
-                return 0.0
+                pass
 
         if self.controller is not None:
             getter = getattr(self.controller, "_coordinator_delivered_power", None)
@@ -812,7 +812,7 @@ class PhasePowerLimiter:
                 min(float(requested), phase_cap, own_limit),
                 self.rounding_w,
             )
-            if allowed < requested:
+            if phase_cap < requested:
                 reason = (
                     (limiting_snapshot.get("reason") or "phase_degraded")
                     if limiting_snapshot and limiting_snapshot["degraded"]
