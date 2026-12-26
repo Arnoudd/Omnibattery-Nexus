@@ -916,7 +916,7 @@ def test_phase_limiter_uses_solis_active_power_not_battery_power():
         assert limiter.phase_snapshot(phase)["base_a"] == pytest.approx(0, abs=0.01)
 
 
-def test_missing_solis_active_power_does_not_fall_back_to_battery_power():
+def test_missing_solis_active_power_falls_back_to_battery_power():
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
     nexus.data["battery_power"] = -3000
@@ -932,7 +932,7 @@ def test_missing_solis_active_power_does_not_fall_back_to_battery_power():
     )
 
     snapshot = limiter.phase_snapshot(PHASE_L1)
-    assert snapshot["base_a"] == pytest.approx(phase_current, abs=0.01)
+    assert snapshot["base_a"] == pytest.approx(0, abs=0.01)
 
 
 @pytest.mark.parametrize("power_w", [3000, -3000])
@@ -1037,6 +1037,14 @@ def test_three_phase_battery_is_not_limited_when_no_phase_is_configured():
     assert limiter.limit_single_command(nexus, 9000, 0) == (9000, 0)
 
 
+def test_three_phase_direct_command_is_not_reported_limited_by_battery_maximum():
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=2500)
+    limiter = _limiter({}, [nexus], configured_phases=set())
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (2500, 0)
+    assert limiter._limited_batteries == {}
+
+
 def test_unconfigured_phase_does_not_start_degraded_repair_timer(monkeypatch):
     now = datetime.now(timezone.utc)
     created, _deleted = _capture_warning_repairs(monkeypatch)
@@ -1062,7 +1070,7 @@ def test_backcalc_recognizes_three_phase_battery_at_any_configured_phase_limit(l
     currents = {PHASE_L1: 0, PHASE_L2: 0, PHASE_L3: 0}
     currents[limiting_phase] = 24.9
     limiter = _limiter(
-        {f"sensor.{phase[-1]}": _state(value, now=now) for phase, value in currents.items()},
+        {f"sensor.{phase}": _state(value, now=now) for phase, value in currents.items()},
         [nexus],
     )
     controller = SimpleNamespace(
