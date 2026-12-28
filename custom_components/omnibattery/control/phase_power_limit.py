@@ -266,7 +266,6 @@ class PhasePowerLimiter:
     def begin_cycle(self) -> None:
         """Forget distribution plans from the previous control cycle."""
         self._planned.clear()
-        self._limited_batteries.clear()
 
     def _battery_phase(self, coordinator: Any) -> str | None:
         phase = getattr(coordinator, "phase", None)
