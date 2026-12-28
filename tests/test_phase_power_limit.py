@@ -215,6 +215,49 @@ def test_phase_budget_uses_controller_battery_sign():
     assert export["discharge_budget_a"] == 10
 
 
+def test_limiting_status_is_current_cycle_only_and_does_not_go_stale():
+    now = datetime.now(timezone.utc)
+    battery = FakeCoordinator("L1 battery", PHASE_L1)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(20, now=now),
+            "sensor.l2": _state(5, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [battery],
+    )
+
+    # Cycle 1: the phase guard reduces the normal request.
+    assert limiter.limit_single_command(battery, 2000, 0) == (1035, 0)
+    assert limiter.diagnostics()["state"] == "limiting"
+    assert limiter.diagnostics()["limited_batteries"] == ["L1 battery"]
+
+    # Cycle 2: no new request is constrained. The previous cycle's
+    # limiting indication must disappear immediately, even if this battery
+    # receives no command in this cycle.
+    limiter.begin_cycle()
+    assert limiter.diagnostics()["state"] == "active"
+    assert limiter.diagnostics()["limited_batteries"] == []
+
+    # A request below the available phase budget must remain active.
+    assert limiter.limit_single_command(battery, 500, 0) == (500, 0)
+    assert limiter.diagnostics()["state"] == "active"
+    assert limiter.diagnostics()["limited_batteries"] == []
+
+    # Cycle 3: a new constrained request must raise the status again.
+    limiter.begin_cycle()
+    assert limiter.limit_single_command(battery, 2000, 0) == (1035, 0)
+    assert limiter.diagnostics()["state"] == "limiting"
+    assert limiter.diagnostics()["limited_batteries"] == ["L1 battery"]
+
+    # Cycle 4: a command in the opposite direction that is not constrained
+    # must also clear the old charging indication.
+    limiter.begin_cycle()
+    assert limiter.limit_single_command(battery, 0, 500) == (0, 500)
+    assert limiter.diagnostics()["state"] == "active"
+    assert limiter.diagnostics()["limited_batteries"] == []
+
+
 @pytest.mark.parametrize(
     ("grid_charging_active", "expected"),
     [(False, 1340), (True, -1340)],
