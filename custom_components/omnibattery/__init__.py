@@ -13499,6 +13499,9 @@ SERVICE_EXCLUDE_CONSUMPTION_DAYS = "exclude_consumption_days"
 SERVICE_SET_EXTRA_CONSUMPTION = "set_extra_consumption"
 SERVICE_USE_MEASURED_ROUND_TRIP_EFFICIENCY = "use_measured_round_trip_efficiency"
 SERVICE_USE_MEASURED_SOLAR_SAFETY_MARGIN = "use_measured_solar_safety_margin"
+SERVICE_SET_DAILY_ENERGY_BASELINE = "set_daily_energy_baseline"
+ATTR_BATTERY = "battery"
+ATTR_ENERGY_TYPE = "energy_type"
 ATTR_START_DATE = "start_date"
 ATTR_END_DATE = "end_date"
 ATTR_DATE = "date"
@@ -13521,6 +13524,16 @@ SET_EXTRA_CONSUMPTION_SCHEMA = vol.Schema(
         ),
         vol.Optional(ATTR_START_TIME): cv.time,
         vol.Optional(ATTR_END_TIME): cv.time,
+    }
+)
+
+SET_DAILY_ENERGY_BASELINE_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_BATTERY): cv.string,
+        vol.Required(ATTR_ENERGY_TYPE): vol.In(("charging", "discharging")),
+        vol.Required(ATTR_ENERGY_KWH): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=100000)
+        ),
     }
 )
 
@@ -13600,6 +13613,66 @@ def _async_register_services(hass: HomeAssistant) -> None:
         SERVICE_SET_EXTRA_CONSUMPTION,
         _async_set_extra_consumption,
         schema=SET_EXTRA_CONSUMPTION_SCHEMA,
+    )
+
+    async def _async_set_daily_energy_baseline(call: ServiceCall) -> None:
+        """Correct one battery's daily native energy counter until local midnight."""
+        battery_name = "".join(
+            character for character in call.data[ATTR_BATTERY].casefold()
+            if character.isalnum()
+        )
+        energy_type = call.data[ATTR_ENERGY_TYPE]
+        target = float(call.data[ATTR_ENERGY_KWH])
+        source_key = f"total_daily_{energy_type}_energy"
+        today = dt_util.now().date().isoformat()
+        matches = []
+        for entry_data in list(hass.data.get(DOMAIN, {}).values()):
+            if not isinstance(entry_data, dict):
+                continue
+            for coordinator in entry_data.get("coordinators", ()):
+                coordinator_name = "".join(
+                    character for character in getattr(coordinator, "name", "").casefold()
+                    if character.isalnum()
+                )
+                if coordinator_name == battery_name:
+                    matches.append(coordinator)
+        if len(matches) != 1:
+            raise ServiceValidationError(
+                f"Expected exactly one battery named '{call.data[ATTR_BATTERY]}'; "
+                f"found {len(matches)}."
+            )
+        coordinator = matches[0]
+        if not coordinator.data or source_key not in coordinator.data:
+            raise ServiceValidationError(
+                f"Battery '{coordinator.name}' has no current {energy_type} daily counter."
+            )
+        try:
+            raw_value = float(coordinator.data[source_key])
+        except (TypeError, ValueError) as err:
+            raise ServiceValidationError("The current daily energy value is invalid.") from err
+        if not math.isfinite(raw_value) or raw_value < 0:
+            raise ServiceValidationError("The current daily energy value is invalid.")
+
+        baseline = dict(getattr(coordinator, "_daily_energy_baseline", {}) or {})
+        if baseline.get("reset_date") != today:
+            baseline = {"reset_date": today, "charging_offset": 0.0, "discharging_offset": 0.0}
+        offset_key = f"{energy_type}_offset"
+        baseline[offset_key] = target - raw_value
+        coordinator._daily_energy_baseline = baseline
+        coordinator.persist_battery_config("daily_energy_baseline", baseline)
+        coordinator.data[source_key] = target
+        coordinator._daily_energy_baseline_override = True
+        coordinator.async_set_updated_data(coordinator.data)
+        _LOGGER.info(
+            "[%s] Daily %s energy baseline set to %.3f kWh (raw %.3f kWh)",
+            coordinator.name, energy_type, target, raw_value,
+        )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_DAILY_ENERGY_BASELINE,
+        _async_set_daily_energy_baseline,
+        schema=SET_DAILY_ENERGY_BASELINE_SCHEMA,
     )
 
     async def _async_use_measured_round_trip_efficiency(call: ServiceCall) -> None:

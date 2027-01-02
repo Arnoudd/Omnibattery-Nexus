@@ -712,6 +712,16 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
             self._daily_value = candidate
             return
 
+        # A deliberate service correction is allowed to lower the aggregate once.
+        if any(
+            getattr(coordinator, "_daily_energy_baseline_override", False)
+            for coordinator in self.coordinators
+        ):
+            self._daily_value = candidate
+            for coordinator in self.coordinators:
+                coordinator._daily_energy_baseline_override = False
+            return
+
         _LOGGER.debug(
             "Ignoring same-day decrease for %s: %.2f -> %.2f",
             self.entity_id,

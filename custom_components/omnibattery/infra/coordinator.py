@@ -462,6 +462,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=1.5),  # Poll every 1.5 seconds for fast response
         )
         self.name = name
+        self._daily_energy_baseline = dict(battery_config.get("daily_energy_baseline", {}) or {})
+        self._daily_energy_baseline_override = False
         self.host = host
         self.port = port
         self.slave_id = battery_config.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
@@ -1607,6 +1609,26 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         written = getattr(self, "_written_seq", {})
         for key in [k for k in updated_data if written.get(k, 0) > read_seqs.get(k, 0)]:
             del updated_data[key]
+
+        # Apply the persisted daily-counter correction to fresh native readings.
+        # The offset is relative to the raw device counter, never to the already
+        # corrected coordinator value, so repeated polls cannot compound it.
+        baseline = getattr(self, "_daily_energy_baseline", {}) or {}
+        today = dt_util.now().date().isoformat()
+        if baseline.get("reset_date") != today:
+            if baseline:
+                self._daily_energy_baseline = {}
+                self.persist_battery_config("daily_energy_baseline", {})
+            baseline = {}
+        for energy_type in ("charging", "discharging"):
+            key = f"total_daily_{energy_type}_energy"
+            offset = baseline.get(f"{energy_type}_offset")
+            if key in updated_data and offset is not None:
+                try:
+                    corrected = max(0.0, float(updated_data[key]) + float(offset))
+                except (TypeError, ValueError):
+                    continue
+                updated_data[key] = corrected
 
         # Update the coordinator's data
         self.data.update(updated_data)

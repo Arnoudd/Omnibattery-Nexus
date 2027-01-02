@@ -109,6 +109,27 @@ def test_complete_same_day_decrease_is_rejected(
         ("system_daily_discharging_energy", "total_daily_discharging_energy"),
     ),
 )
+def test_explicit_baseline_override_allows_same_day_decrease(monkeypatch):
+    """A deliberate service correction may lower a restored aggregate once."""
+    today = _set_now(monkeypatch, 28)
+    coordinators = [
+        _coordinator("total_daily_charging_energy", 10.0, today),
+    ]
+    sensor = _sensor(
+        "system_daily_charging_energy",
+        "total_daily_charging_energy",
+        coordinators,
+        9884.72,
+        today,
+    )
+    coordinators[0]._daily_energy_baseline_override = True
+
+    sensor._refresh_daily_value()
+
+    assert sensor._daily_value == 10.0
+    assert coordinators[0]._daily_energy_baseline_override is False
+
+
 def test_local_day_change_allows_reset_then_waits_for_current_day_sources(
     monkeypatch, aggregate_key, source_key
 ):
