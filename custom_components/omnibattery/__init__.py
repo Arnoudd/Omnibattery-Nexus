@@ -13617,7 +13617,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
     async def _async_set_daily_energy_baseline(call: ServiceCall) -> None:
         """Correct one battery's daily native energy counter until local midnight."""
-        battery_name = call.data[ATTR_BATTERY].strip().casefold()
+        battery_name = "".join(
+            character for character in call.data[ATTR_BATTERY].casefold()
+            if character.isalnum()
+        )
         energy_type = call.data[ATTR_ENERGY_TYPE]
         target = float(call.data[ATTR_ENERGY_KWH])
         source_key = f"total_daily_{energy_type}_energy"
@@ -13627,7 +13630,11 @@ def _async_register_services(hass: HomeAssistant) -> None:
             if not isinstance(entry_data, dict):
                 continue
             for coordinator in entry_data.get("coordinators", ()):
-                if getattr(coordinator, "name", "").strip().casefold() == battery_name:
+                coordinator_name = "".join(
+                    character for character in getattr(coordinator, "name", "").casefold()
+                    if character.isalnum()
+                )
+                if coordinator_name == battery_name:
                     matches.append(coordinator)
         if len(matches) != 1:
             raise ServiceValidationError(
